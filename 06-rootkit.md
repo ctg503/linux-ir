@@ -51,7 +51,7 @@ command -v rpm >/dev/null 2>&1 && rpm -Va 2>/dev/null | grep -vE "^\.{8}  [cd]" 
 
 # 手动检查关键命令的 MD5（与已知安全值比较）
 for cmd in ls ps netstat ss lsof find stat; do
-  bin=$(which $cmd 2>/dev/null)
+  bin=$(command -v "$cmd" 2>/dev/null)
   if [ -n "$bin" ]; then
     echo "$cmd: $(md5sum $bin 2>/dev/null)"
     # 检查是否链接到异常位置
@@ -61,8 +61,10 @@ for cmd in ls ps netstat ss lsof find stat; do
 done
 
 # 检查 ls/ps 等命令是否被替换（Rootkit 手法）
-strings $(which ls) 2>/dev/null | grep -iE "rootkit|hide|secret" 
-strings $(which ps) 2>/dev/null | grep -iE "rootkit|hide|secret"
+LS_BIN=$(command -v ls 2>/dev/null)
+PS_BIN=$(command -v ps 2>/dev/null)
+[ -n "$LS_BIN" ] && strings "$LS_BIN" 2>/dev/null | grep -iE "rootkit|hide|secret"
+[ -n "$PS_BIN" ] && strings "$PS_BIN" 2>/dev/null | grep -iE "rootkit|hide|secret"
 ```
 
 ---
@@ -115,11 +117,13 @@ echo "/proc/net/tcp 中的条目数: $(cat /proc/net/tcp /proc/net/tcp6 2>/dev/n
 if [ -f /etc/ld.so.preload ]; then
   echo "[!!! CRITICAL] /etc/ld.so.preload 存在！"
   cat /etc/ld.so.preload
-  ls -la $(cat /etc/ld.so.preload)
+  while read -r lib; do
+    [ -n "$lib" ] && ls -la "$lib" 2>/dev/null
+  done </etc/ld.so.preload
 fi
 
 # 使用 strace 检测 ls 是否被 hook（需要 strace）
-strace ls /tmp 2>&1 | grep "open\|openat" | grep -v "ENOENT\|EACCES" | head -20
+command -v strace >/dev/null 2>&1 && strace ls /tmp 2>&1 | grep "open\|openat" | grep -v "ENOENT\|EACCES" | head -20
 
 # 检测进程是否有异常预加载的 .so
 for pid in $(ls /proc | grep -E '^[0-9]+$'); do
@@ -141,10 +145,10 @@ done
 
 ```bash
 # AIDE（高级入侵检测环境）
-which aide 2>/dev/null && aide --check 2>/dev/null | head -30
+command -v aide >/dev/null 2>&1 && aide --check 2>/dev/null | head -30
 
 # Tripwire
-which tripwire 2>/dev/null && tripwire --check 2>/dev/null | head -30
+command -v tripwire >/dev/null 2>&1 && tripwire --check 2>/dev/null | head -30
 
 # 查找最近24小时内修改的系统文件（排除 /proc /sys /run /dev）
 find / -not \( -path /proc -prune \) \

@@ -35,10 +35,10 @@ ss -tlnp
 
 ```bash
 # 找出所有建立连接的进程
-ss -antp | awk '{print $NF}' | grep -oP 'pid=\K[0-9]+' | sort -u | while read pid; do
+ss -antp | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | sort -u | while read -r pid; do
   echo "=== PID $pid ==="
   ls -la /proc/$pid/exe 2>/dev/null
-  cat /proc/$pid/cmdline 2>/dev/null | tr '\0' ' '; echo
+  tr '\0' ' ' </proc/$pid/cmdline 2>/dev/null; echo
 done
 
 # 通过 lsof 查看网络连接（如已安装）

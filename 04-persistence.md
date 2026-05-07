@@ -25,9 +25,9 @@ cat /etc/environment
 grep -vE "^#|^$" /etc/profile
 
 # 用户级启动文件
-find /root /home -maxdepth 2 -name ".bashrc" -o -name ".bash_profile" \
-  -o -name ".profile" -o -name ".zshrc" -o -name ".zprofile" 2>/dev/null | \
-  xargs grep -l "curl\|wget\|nc\|ncat\|bash -i\|python.*socket\|/tmp\|/dev/shm" 2>/dev/null
+find /root /home -maxdepth 2 \( -name ".bashrc" -o -name ".bash_profile" -o -name ".profile" -o -name ".zshrc" -o -name ".zprofile" \) \
+  -type f -print0 2>/dev/null | \
+  xargs -0 -r grep -lE "curl|wget|nc|ncat|bash -i|python.*socket|/tmp|/dev/shm" 2>/dev/null
 
 # cron allow/deny（是否被用来限制审计/隐藏用户任务）
 ls -la /etc/cron.allow /etc/cron.deny 2>/dev/null
@@ -89,13 +89,13 @@ cat /proc/version
 ```bash
 # PHP Webshell 特征（eval/system/passthru/exec + base64）
 find /var/www /srv /opt /usr/share/nginx /usr/share/apache2 \
-  -name "*.php" -type f 2>/dev/null | \
-  xargs grep -lE "eval\(.*base64_decode|system\(.*\$_|passthru\(.*\$_|\
+  -name "*.php" -type f -print0 2>/dev/null | \
+  xargs -0 -r grep -lE "eval\(.*base64_decode|system\(.*\$_|passthru\(.*\$_|\
 shell_exec\(.*\$_|assert\(.*\$_REQUEST|preg_replace.*\/e.*\$_" 2>/dev/null
 
 # JSP/ASP Webshell
-find /var/www /opt /srv -name "*.jsp" -o -name "*.asp" -o -name "*.aspx" \
-  2>/dev/null | xargs grep -l "Runtime.exec\|ProcessBuilder\|cmd\.exe" 2>/dev/null
+find /var/www /opt /srv \( -name "*.jsp" -o -name "*.asp" -o -name "*.aspx" \) \
+  -type f -print0 2>/dev/null | xargs -0 -r grep -lE "Runtime.exec|ProcessBuilder|cmd\\.exe" 2>/dev/null
 
 # 最近修改的 Web 文件（攻击时间窗口内）
 find /var/www /srv /opt -name "*.php" -newer /etc/passwd \
@@ -103,7 +103,7 @@ find /var/www /srv /opt -name "*.php" -newer /etc/passwd \
 find /var/www /srv /opt -name "*.php" -mtime -7 -type f 2>/dev/null | head -20
 
 # 隐藏文件（.xxx.php 双扩展名或点开头）
-find /var/www /srv /opt -name ".*" -o -name "*.php.*" 2>/dev/null | head -20
+find /var/www /srv /opt \( -name ".*" -o -name "*.php.*" \) -type f 2>/dev/null | head -20
 
 # 检查上传目录中的可执行文件
 find /var/www /srv -type d \( -iname "*upload*" -o -iname "*uploads*" \) -print0 2>/dev/null | \

@@ -129,12 +129,12 @@ done
 find / -name "*.sh" -not \( -path /proc -prune \) \
        -not \( -path /sys -prune \) \
   -newer /etc/passwd -type f 2>/dev/null | head -20 | \
-  xargs grep -lE "bash -i >&|/dev/tcp/|nc -e|ncat -e|\
+  xargs -r grep -lE "bash -i >&|/dev/tcp/|nc -e|ncat -e|\
 curl.*sh|wget.*sh|python.*socket|base64 -d" 2>/dev/null
 
 # Python 脚本恶意特征
 find /tmp /var/tmp /opt /home /root -name "*.py" 2>/dev/null | \
-  xargs grep -lE "import socket|subprocess|os\.system|exec\(|eval\(|__import__" 2>/dev/null
+  xargs -r grep -lE "import socket|subprocess|os\\.system|exec\\(|eval\\(|__import__" 2>/dev/null
 
 # Base64 编码的 Payload（常用于混淆）
 find /tmp /var/tmp /dev/shm -type f 2>/dev/null | while read f; do
@@ -163,10 +163,8 @@ done 2>/dev/null
 
 # 常见反弹 Shell 工具检测
 for tool in nc ncat netcat socat telnet; do
-  if which $tool 2>/dev/null; then
-    echo "[*] 发现工具: $(which $tool)"
-    ls -la $(which $tool)
-  fi
+  bin=$(command -v "$tool" 2>/dev/null)
+  [ -n "$bin" ] && echo "[*] 发现工具: $bin" && ls -la "$bin"
 done
 
 # 检测 nohup/disown 运行的后台进程（持久化反弹 Shell）
@@ -180,7 +178,7 @@ ps aux | grep -E "nohup|disown" | grep -v grep
 ```bash
 # 查找最近的压缩包（数据外泄或载荷分发）
 find / -not \( -path /proc -prune \) -not \( -path /sys -prune \) \
-  -name "*.tar.gz" -o -name "*.zip" -o -name "*.tgz" \
+  \( -name "*.tar.gz" -o -name "*.zip" -o -name "*.tgz" \) \
   -newer /etc/passwd -type f 2>/dev/null | grep -vE "/var/cache|/usr/share" | head -20
 
 # UPX 脱壳（如已安装）

@@ -158,12 +158,21 @@ for p in /var/log/nginx/error.log \
 done
 # Nginx 自定义日志（解析配置）
 if command -v nginx &>/dev/null; then
-  while read -r f; do
-    [ -f "$f" ] && echo "[Nginx配置] $f" && WEB_ACCESS_LOGS="$WEB_ACCESS_LOGS $f"
+  while read -r t p; do
+    [ -z "$p" ] && continue
+    case "$t" in
+      access)
+        [ -f "$p" ] && WEB_ACCESS_LOGS="$WEB_ACCESS_LOGS $p" && echo "[Nginx] access: $p"
+        ;;
+      error)
+        [ -f "$p" ] && WEB_ERROR_LOGS="$WEB_ERROR_LOGS $p" && echo "[Nginx] error: $p"
+        ;;
+    esac
   done < <(
-    nginx -T 2>/dev/null | grep "access_log\|error_log" | \
-      grep -v "^#\|off\| stderr\| syslog" | \
-      awk '{print $2}' | tr -d ';'
+    nginx -T 2>/dev/null | awk '
+      $1=="access_log" && $2!="off" && $2!~ /^syslog:/ && $2!~ /^stderr$/ {p=$2; sub(/;$/,"",p); print "access",p}
+      $1=="error_log" && $2!~ /^syslog:/ && $2!~ /^stderr$/ {p=$2; sub(/;$/,"",p); print "error",p}
+    ' | sort -u
   )
 fi
 
@@ -184,11 +193,23 @@ done
 # Apache 自定义日志（解析配置）
 for conf_dir in /etc/apache2 /etc/httpd; do
   [ -d "$conf_dir" ] || continue
-  while read -r f; do
-    [ -f "$f" ] && echo "[Apache配置] $f" && WEB_ACCESS_LOGS="$WEB_ACCESS_LOGS $f"
+  while read -r t p; do
+    [ -z "$p" ] && continue
+    case "$t" in
+      access)
+        [ -f "$p" ] && WEB_ACCESS_LOGS="$WEB_ACCESS_LOGS $p" && echo "[Apache] access: $p"
+        ;;
+      error)
+        [ -f "$p" ] && WEB_ERROR_LOGS="$WEB_ERROR_LOGS $p" && echo "[Apache] error: $p"
+        ;;
+    esac
   done < <(
-    grep -rh "CustomLog\|ErrorLog" "$conf_dir" 2>/dev/null | \
-      grep -v "^#" | awk '{print $2}' | tr -d ';'
+    grep -rhE "^[[:space:]]*(CustomLog|ErrorLog)[[:space:]]+" "$conf_dir" 2>/dev/null | \
+      grep -v "^[[:space:]]*#" | \
+      awk '
+        $1=="CustomLog" && $2!~ /^\|/ {p=$2; sub(/;$/,"",p); print "access",p}
+        $1=="ErrorLog"  && $2!~ /^\|/ {p=$2; sub(/;$/,"",p); print "error",p}
+      ' | sort -u
   )
 done
 
@@ -196,7 +217,8 @@ done
 for p in /var/log/tomcat*/localhost_access_log*.txt \
           /opt/tomcat*/logs/localhost_access_log*.txt \
           /usr/local/tomcat/logs/localhost_access_log*.txt; do
-  ls $p 2>/dev/null | while read f; do
+  for f in $p; do
+    [ -f "$f" ] || continue
     echo "[Tomcat] access: $f"
     WEB_ACCESS_LOGS="$WEB_ACCESS_LOGS $f"
   done
@@ -212,7 +234,8 @@ for p in /var/log/mysql/error.log \
           /var/log/mysqld.log \
           /var/log/mariadb/mariadb.log \
           /var/lib/mysql/*.err; do
-  ls $p 2>/dev/null | while read f; do
+  for f in $p; do
+    [ -f "$f" ] || continue
     echo "[MySQL/MariaDB] $f"
     DB_LOGS="$DB_LOGS $f"
   done
@@ -222,7 +245,8 @@ done
 for p in /var/log/postgresql/postgresql-*.log \
           /var/lib/pgsql/data/pg_log/*.log \
           /var/lib/postgresql/*/main/log/*.log; do
-  ls $p 2>/dev/null | while read f; do
+  for f in $p; do
+    [ -f "$f" ] || continue
     echo "[PostgreSQL] $f"
     DB_LOGS="$DB_LOGS $f"
   done
@@ -515,7 +539,7 @@ for tool in nmap masscan nc netcat ncat socat hydra john hashcat \
             sqlmap nikto metasploit msfconsole beef-xss aircrack-ng \
             mimikatz proxychains tor; do
   if command -v "$tool" &>/dev/null; then
-    echo "[!] 发现工具: $tool -> $(which $tool)"
+    echo "[!] 发现工具: $tool -> $(command -v "$tool")"
   fi
 done
 ```
@@ -606,7 +630,7 @@ done
 echo ""
 echo "=== 日志服务状态 ==="
 for svc in rsyslog syslog-ng syslogd auditd; do
-  if systemctl is-active "$svc" &>/dev/null 2>&1; then
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active "$svc" &>/dev/null 2>&1; then
     echo "[OK] $svc 运行中"
   elif command -v "$svc" &>/dev/null; then
     echo "[!] $svc 已安装但未运行！"

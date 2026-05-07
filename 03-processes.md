@@ -30,10 +30,14 @@ ps -eo pid,cmd --sort=pid | head -50
 
 ```bash
 # 检查进程对应的可执行文件路径（已删除的仍在运行 = 典型木马手法）
-ls -la /proc/*/exe 2>/dev/null | grep -v "Permission denied" | grep -v "No such"
+for pid_dir in /proc/[0-9]*; do
+  ls -l "$pid_dir/exe" 2>/dev/null
+done | grep -v "Permission denied" | grep -v "No such" | head -200
 
 # 找出 exe 已被删除但仍在运行的进程
-ls -la /proc/*/exe 2>/dev/null | grep "(deleted)"
+for pid_dir in /proc/[0-9]*; do
+  ls -l "$pid_dir/exe" 2>/dev/null
+done | grep "(deleted)"
 
 # 恢复被删除的运行中恶意文件（取证）
 for pid in $(ls /proc | grep -E '^[0-9]+$'); do

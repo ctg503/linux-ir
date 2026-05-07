@@ -152,8 +152,8 @@ ls -la /etc/passwd /etc/shadow /etc/sudoers /etc/crontab
 find /etc /usr/bin /usr/sbin /bin /sbin -writable -type f 2>/dev/null
 
 # 检查 .bashrc / .bash_profile 中的后门
-find /root /home -name ".bashrc" -o -name ".bash_profile" -o -name ".profile" 2>/dev/null | \
-  xargs grep -l "nc\|curl\|wget\|bash -i\|python.*socket" 2>/dev/null
+find /root /home \( -name ".bashrc" -o -name ".bash_profile" -o -name ".profile" \) -type f -print0 2>/dev/null | \
+  xargs -0 -r grep -lE "nc|curl|wget|bash -i|python.*socket" 2>/dev/null
 
 # lastlog（长时间未登录但突然登录的账号）
 lastlog 2>/dev/null | head -50
